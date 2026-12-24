@@ -4,7 +4,7 @@ import re
 import sys
 from query_formatter import OPS, format_query, read_input, tokenize
 
-FIELDS = {"TAC", "TACD", "TTL", "CPC", "IPC", "LOC", "UPC", "AUTHORITY",
+FIELDS = {"AN", "ANCS", "IN", "INS", "TAC", "TACD", "TTL", "CPC", "IPC", "LOC", "UPC", "AUTHORITY",
           "PATENT_TYPE", "SIMPLE_LEGAL_STATUS"}
 CHECKS = {"AUTHORITY": r"[A-Z]{2}", "PATENT_TYPE": r"[ABUD]",
           "SIMPLE_LEGAL_STATUS": r"\d+", "LOC": r"\d{2}(-\d{2})?",
@@ -86,29 +86,103 @@ def guarded(tree, key, allowed):
     return guarded(a, key, allowed)
 
 
-def validate(source, authority=None, types=None, active=False):
+SCOPES = ("AUTHORITY", "PATENT_TYPE", "SIMPLE_LEGAL_STATUS")
+
+
+def check_scope(tree, expected, allow_subset):
+    """Project onto mutually exclusive metadata values. Text matches remain unknown."""
+    from itertools import product
+    from math import prod
+
+    domains = {key: {"*"} for key in SCOPES}  # '*' represents unmentioned values
+
+    def collect(node):
+        op, a, b = node
+        if op == "term":
+            if a in domains:
+                domains[a].add(b)
+        else:
+            collect(a)
+            collect(b)
+
+    collect(tree)
+    for key, values in expected.items():
+        domains[key].update(values)
+    if prod(map(len, domains.values())) > 4096:
+        raise ValueError("scope too large to prove, split by authority or type")
+    universe = set(product(*domains.values()))
+
+    choices = {}
+
+    def project(node, neg=False):
+        op, a, b = node
+        if op == "term":
+            if a not in domains:
+                return universe
+            col = SCOPES.index(a)
+            return {row for row in universe if (row[col] == b) != neg}
+        left = project(a, neg)
+        right = project(b, neg != (op == "NOT"))
+        # NOT is binary difference. Negating a subtree applies De Morgan's law.
+        possible = left | right if (op == "OR") != neg else left & right
+        if not possible and not neg:
+            fields = [key for i, key in enumerate(SCOPES)
+                      if {r[i] for r in left}.isdisjoint(r[i] for r in right)]
+            raise ValueError("conflicting scope: " + (", ".join(fields) or "metadata combination"))
+        if op == "OR" and not neg:
+            choices[id(node)] = (left, right)
+        return possible
+
+    def check_alternatives(node, context):
+        op, a, b = node
+        if op == "term":
+            return
+        if op == "OR":
+            for child, possible in zip((a, b), choices[id(node)]):
+                overlap = context & possible
+                if not overlap:
+                    raise ValueError("scope excludes an entire OR alternative")
+                check_alternatives(child, overlap)
+        else:
+            check_alternatives(a, context)
+            if op != "NOT":
+                check_alternatives(b, context)
+
+    rows = project(tree)
+    check_alternatives(tree, rows)
+    for key, allowed in expected.items():
+        if not guarded(tree, key, allowed):
+            raise ValueError("cannot confirm " + key + " guard on every positive branch")
+        missing = allowed - {row[SCOPES.index(key)] for row in rows}
+        if missing and not allow_subset:
+            raise ValueError("missing " + key + ": " + ", ".join(sorted(missing)))
+
+
+def validate(source, authority=None, types=None, active=False, *, allow_subset=False):
     if source != format_query(source):
         raise ValueError("non-canonical whitespace; format a copy first")
     tree = Parser(tokenize(source)).parse()
-    for key, allowed in (("AUTHORITY", authority), ("PATENT_TYPE", types),
-                         ("SIMPLE_LEGAL_STATUS", ["1"] if active else None)):
-        if isinstance(allowed, str):
-            allowed = [allowed]
-        if allowed and not guarded(tree, key, set(allowed)):
-            raise ValueError("cannot confirm " + key + " guard on every positive branch")
+    expected = {}
+    for key, values in zip(SCOPES, (authority, types, ["1"] if active else None)):
+        if values:
+            expected[key] = {values} if isinstance(values, str) else set(values)
+    check_scope(tree, expected, allow_subset)
     return tree
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", nargs="?", default="-")
-    parser.add_argument("--authority", action="append", help="allowed code, repeat as needed")
+    parser.add_argument("--authority", action="append", help="expected code, repeat to require all")
     parser.add_argument("--type", dest="types", action="append", choices=list("ABUD"))
     parser.add_argument("--active", action="store_true")
+    parser.add_argument("--allow-subset", action="store_true",
+                        help="treat repeated codes as an allowlist without requiring all")
     args = parser.parse_args()
     try:
         # A single transport newline at EOF is not part of the query.
-        validate(read_input(args.input).removesuffix("\n"), args.authority, args.types, args.active)
+        validate(read_input(args.input).removesuffix("\n"), args.authority, args.types, args.active,
+                 allow_subset=args.allow_subset)
     except (OSError, ValueError, RecursionError) as error:
         print("REVIEW: " + str(error), file=sys.stderr)
         return 1

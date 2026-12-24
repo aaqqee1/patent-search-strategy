@@ -3,7 +3,7 @@ name: patent-prior-art
 description: 根据商品链接、图片、模型、技术描述或权利要求构建智慧芽等平台的发明或外观专利检索式，支持局部机构精准检索、多分支合并、实际检索、现有技术证据分析与专利地图建库。不代替侵权或 FTO 判断。
 metadata:
   title: "Patent Prior Art"
-  version: "2.0"
+  version: "2.4"
 ---
 
 # Patent Prior Art
@@ -33,13 +33,13 @@ metadata:
 只读当前任务所需段落。单纯整理格式不重做产品研究。参考资料中的示例是局部方法，不预设本次产品或国家。
 
 - 图片、商品链接、视频或模型按 [产品识别](references/product-analysis.md) 核对具体款及资料边界。区分用户确认、可见事实、推测和未知。按用途、部件、配合关系、动作和作用提取重点。隐蔽机制、营销性能、尺寸、材料和整机附件不自动设为必需。用户接受通用范围后继续，不反复追问。
-- 构式和执行按 [检索策略](references/search-strategy.md) 选择精准、标准（默认）或查全。独立技术方向 OR，必要关系 AND。跨行业分支不强加整机词。合并式让真正共用的地区、类型等条件覆盖整个并集。用户只要一式时完整展开，无编号引用、占位符和省略号。
+- 构式前按 [词的作用、关系与问题补查](references/precision.md) 分配字段，按 [特征与分支](references/feature-coverage.md) 确定必查关系，交付前核对每个方向及合并式，默认内部完成。构式和执行按 [检索策略](references/search-strategy.md) 选择精准、标准（默认）或查全。独立技术方向 OR，必要关系 AND。跨行业分支不强加整机词。合并式让真正共用的地区、类型等条件覆盖整个并集。用户只要一式时完整展开，无编号引用、占位符和省略号。
 - 技术名称难定、局部机构、跨行业或查全时按 [专利原文取词](references/patent-terminology.md) 从代表文献反查措辞。未核实词标为候选。美国文献优先英文，说明用用户语言。
-- 外观任务另读 [外观检索](references/design-patent.md)，将标题、分类和视觉复核分开。采用分类前按 [分类核验](references/classification.md) 查官方定义，未确认时先给关键词式。
-- 智慧芽查询、验证、地图用 [智慧芽检索规则](references/patsnap-query.md)，按其中说明用 [格式器](scripts/query_formatter.py) 和 [校验器](scripts/query_validator.py) 检查新式。其他平台单独核验，不套用这些脚本。
+- 外观任务另读 [外观检索](references/design-patent.md)，将标题、分类和视觉复核分开。采用分类前按 [分类核验](references/classification.md) 查官方定义，未确认时先给关键词式。普通构式轻量反查代表文献，执行检索时按资料条件做两轮 CPC 反查并核算新增相关文献。
+- 智慧芽查询、验证、地图用 [智慧芽检索规则](references/patsnap-query.md)，按其中说明用 [格式器](scripts/query_formatter.py) 和 [校验器](scripts/query_validator.py) 检查新式。局部、合并或多方向任务按需预设 anchors 和 near 保留强词组合及成对词距，另按特征规则运行 [意图检查](scripts/query_intent_validator.py)。其他平台单独核验，不套用这些脚本。
 - 执行、调整比较、分析导出或评估覆盖时读 [执行与验证](references/search-validation.md)。构式核词、查分类或静态校验均不等于执行主检索。仅在用户要求实际检索、调查或证据分析时开展相应检索。优先可用适用连接器，按实际平台报告。无法执行时继续可行部分，不捏造命中。
-- 执行或比较版本时逐字保存用户原式，分版本保留实际提交式或参数、附加过滤、改动理由与结果，原样写“无改动”，建议式未提交写“未执行”。不把样本当全库、同族当同一版本、未取得当未命中。
-- 专利地图读 [地图建库](references/patent-landscape.md)。美国新颖性、无效或现有技术适格性分析另读 [日期与证据](references/us-prior-art-evidence.md)，核对适用官方依据及地区、日期、证据范围。普通构式不加载法律材料。
+- 执行或比较版本时按 [主体反查与样本复算](references/search-audit.md) 区分正例、反例及边界；文献级记录可用 [复算器](scripts/search_audit.py)。逐字保存用户原式，分版本保留实际提交式或参数、附加过滤、改动理由与结果，原样写“无改动”，建议式未提交写“未执行”。不把样本当全库、同族当同一版本、未取得当未命中。
+- 专利地图读 [地图建库](references/patent-landscape.md)。美国新颖性、无效或现有技术适格性分析另读 [日期与证据](references/us-prior-art-evidence.md)，核对适用官方依据及地区、日期、证据范围。美国关联申请、审查档案或状态核查才读 [美国记录](references/us-records.md)。普通构式包括仅有效过滤，不加载法律材料或调用官方接口。
 
 ## 输出与质量检查
 
@@ -56,4 +56,4 @@ metadata:
 - **已执行**：确实在所列平台运行，注明时间与实际结果。
 - **已抽样评估**：注明抽样方法、数量、相关标准及结果；种子覆盖率不等于全库召回率。
 
-交付前检查每个可复制查询块是否只有一行且无多余空格，字段、词项、括号、引号和运算符是否完整。确认对象、模式和覆盖分支正确，事实和推测有区分，分类有依据，合并及其他限制的作用域正确，执行和证据状态真实。仅在编辑或评估时读 [回归案例](tests/regression-cases.md) 和 [评估方法](tests/evaluation-criteria.md)，运行 [本地测试](tests/test_queries.py)。
+交付前检查每个可复制查询块是否只有一行且无多余空格，字段、词项、括号、引号和运算符是否完整。确认对象、模式和覆盖分支正确，事实和推测有区分，分类有依据，合并及其他限制的作用域正确，执行和证据状态真实。仅在编辑或评估时读 [回归案例](tests/regression-cases.md) 和 [评估方法](tests/evaluation-criteria.md)，运行 [本地测试](tests/test_queries.py) 及 [意图回归](tests/test_query_intent.py)，连同分类测试使用 `python -B -m unittest discover -s tests`。
