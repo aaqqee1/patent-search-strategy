@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from query_formatter import read_input
+from search_audit import normalize_us_slash
 
 
 def check(ok, message):
@@ -34,7 +35,7 @@ def summarize(data):
 
     def record(row, fields):
         check(isinstance(row, dict) and set(row) <= fields, "unsupported row")
-        key = normalize(row.get("id")).replace("-", "").replace(",", "")
+        key = normalize(normalize_us_slash(row.get("id"))).replace("-", "").replace(",", "")
         check(re.fullmatch(r"[A-Z]{2}[A-Z]*\d+[A-Z]\d*", key),
               "expected publication number including authority and kind: " + key)
         label = row.get("relevant")

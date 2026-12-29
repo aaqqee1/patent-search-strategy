@@ -8,6 +8,12 @@
 
 [智慧芽字段表](https://help.patsnap.com/hc/en-us/articles/207448155-Can-I-manually-specify-which-field-I-want-to-search-in) 中 AN 为 Assignee Name，ANCS 为标准化当前受让人，IN / INS 为发明人 / 标准化发明人。申请时主体另核当前字段和原件。显式限制姓名的检索式按真实姓名补全，不将姓名当技术特征。
 
+## 文献号输入
+
+核对[美国公开文献编号](https://www.uspto.gov/patents/apply/applying-online/publication-number)及[种类码](https://www.uspto.gov/patents/search/authority-files/uspto-kind-codes)。导入公开文献、英文回放、分层去重、CPC 反查和分类证据核对都接受 US 2024/0123456 A1 这种写法。比较时转为 US20240123456A1，保留前导零和种类码。A1 和 A9 分开计，不用申请号或同族号合并文献。原始输入另留在获准的记录中。
+
+带斜杠时只支持 US、四位年份（2001 年起）、七位非零流水号和 A1、A2、A9、P1、P4 或 P9。缺位、种类码缺失、申请号、多文献拼接及其他斜杠形式需人工核实，不能直接删杠、补零或猜码。此处仅作格式识别，不判断文献是否存在。CPC 和 IPC 符号中的斜杠保持原状。
+
 ## 哪些变化有证据
 
 - 每个分支固定正例、反例、边界样本，记录完整公开号及种类、来源、判断位置及理由。正例含目标关系，反例仅同名或同部件但无目标关系，边界例可能是相邻应用或证据不足。单列训练与留出样本。没有真实对照组时用空数组，假想例只能查逻辑。

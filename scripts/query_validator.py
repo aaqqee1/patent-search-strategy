@@ -4,7 +4,7 @@ import re
 import sys
 from query_formatter import OPS, format_query, read_input, tokenize
 
-FIELDS = {"AN", "ANCS", "IN", "INS", "TAC", "TACD", "TTL", "CPC", "IPC", "LOC", "UPC", "AUTHORITY",
+FIELDS = {"AN", "ANCS", "IN", "INS", "TAC", "TACD", "CLMS", "TTL", "CPC", "IPC", "LOC", "UPC", "AUTHORITY",
           "PATENT_TYPE", "SIMPLE_LEGAL_STATUS"}
 CHECKS = {"AUTHORITY": r"[A-Z]{2}", "PATENT_TYPE": r"[ABUD]",
           "SIMPLE_LEGAL_STATUS": r"\d+", "LOC": r"\d{2}(-\d{2})?",
@@ -59,7 +59,7 @@ class Parser:
         op = None
         while self.peek() in OPS or re.fullmatch(r"\$[Ww](?:[1-9]\d*|[Ss])", self.peek() or ""):
             current = self.take()
-            if current.startswith("$") and field not in {"TTL", "TAC", "TACD"}:
+            if current.startswith("$") and field not in {"TTL", "TAC", "TACD", "CLMS"}:
                 raise ValueError("only use proximity inside a text field")
             if op and current != op:
                 raise ValueError("group mixed operators explicitly with parentheses")

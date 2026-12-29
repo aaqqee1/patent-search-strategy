@@ -4,6 +4,7 @@ import json
 import sys
 from query_formatter import read_input
 from query_validator import SCOPES, validate
+from precision_guard import Guard
 
 
 def require(condition, message):
@@ -59,7 +60,7 @@ def requirements(row, features, groups, index):
         require(isinstance(pair, list) and len(pair) == 2 and
                 all(type(j) is int and 1 <= j <= len(features[f]) for j in pair)
                 and pair[0] != pair[1], "bad group pair (one-based)")
-        require(field in ("TAC", "TACD", "TTL") and
+        require(field in ("TAC", "TACD", "CLMS", "TTL") and
                 (limit == "WS" or type(limit) is int and limit > 0), "bad field or limit")
         a, b = ((f, j - 1) for j in pair)
         require(not {t.casefold() for t in features[f][pair[0]-1]}.intersection(
@@ -86,7 +87,7 @@ def paths(node, index, pairs=()):
             return {frozenset()}
         word = b.strip('"').casefold()
         keys = [f"{a}:{word}".casefold()]
-        if a in {"TAC", "TACD", "TTL"}:
+        if a in {"TAC", "TACD", "CLMS", "TTL"}:
             keys.append(word)
         return {frozenset().union(*(index.get(k, ()) for k in keys))}
     left = paths(a, index, pairs)
@@ -115,16 +116,19 @@ def paths(node, index, pairs=()):
     return result
 
 
-def review(plan):
-    require(isinstance(plan, dict) and set(plan) == {"features", "queries"},
+def review(plan, *, strict=False):
+    require(isinstance(plan, dict) and set(plan) - {"policy"} == {"features", "queries"},
             "expected features and queries")
+    require(not strict or isinstance(plan.get("policy"), dict), "v2.5 policy required")
     features = plan["features"]
+    feature_index(features)
+    guard = Guard(plan)
     queries = plan["queries"]
     require(isinstance(queries, list) and queries, "no queries")
     matrix, issues, covered, seen = {}, [], set(), {}
     for row in queries:
         groups, index = feature_index(features)
-        keys = {"id", "targets", "query", "authority", "types", "active", "near", "anchors"}
+        keys = {"id", "targets", "query", "authority", "types", "active", "near", "anchors", "tier", "route"}
         require(isinstance(row, dict) and set(row) <= keys, "unsupported query property")
         name = row.get("id")
         require(strings([name]) and name not in matrix, "missing or duplicate query ID")
@@ -149,6 +153,7 @@ def review(plan):
                        (groups[a[0]] - {m for *_, m in pairs}) <= p for p in branches):
                     issues.append(f"{name}: check {a[0]} groups {a[1]+1}/{b[1]+1} "
                                   f"in {field} for required proximity {limit}")
+            guard.check(row, tree)
             matches = [{f for f, req in groups.items() if req <= path}
                        for path in branches]
         except ValueError as exc:
@@ -171,14 +176,19 @@ def review(plan):
     missing = groups.keys() - covered
     if missing:
         issues.append(f"uncovered required features: {sorted(missing)}")
-    return {"status": "REVIEW" if issues else "STATIC OK", "coverage": matrix, "issues": issues}
+    issues.extend(guard.finish())
+    return {"status": "REVIEW" if issues else "STATIC OK", "coverage": matrix, "issues": issues,
+            "warnings": guard.warnings, "weakest": guard.witnesses,
+            "profile": "2.5" if guard.policy else "legacy"}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan", nargs="?", default="-", help="UTF-8 JSON or stdin")
+    parser.add_argument("--strict", action="store_true", help="require the V2.5 precision policy")
+    args = parser.parse_args()
     try:
-        result = review(json.loads(read_input(parser.parse_args().plan)))
+        result = review(json.loads(read_input(args.plan)), strict=args.strict)
     except (ValueError, OSError, RecursionError) as exc:
         print("REVIEW:", exc, file=sys.stderr)
         return 1

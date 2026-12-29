@@ -17,9 +17,20 @@ def text(row, *names):
         need(isinstance(row.get(name), str) and row[name].strip(), "missing " + name)
 
 
-def doc(value):
+def normalize_us_slash(value):
+    """Recognize one US pre-grant publication, never join arbitrary identifiers."""
     need(isinstance(value, str), "expected publication ID")
-    key = re.sub(r"[\s,.-]", "", value).upper()
+    if "/" not in value:
+        return value
+    match = re.fullmatch(r"US\s*([0-9]{4})\s*/\s*([0-9]{7})\s*(A[129]|P[149])",
+                         value.strip().upper())
+    need(match and int(match[1]) >= 2001 and int(match[2]) > 0,
+         "expected US YYYY/NNNNNNN with publication kind, check for an application serial number")
+    return "US" + "".join(match.groups())
+
+
+def doc(value):
+    key = re.sub(r"[\s,.-]", "", normalize_us_slash(value)).upper()
     need(re.fullmatch(r"[A-Z]{2}(?:RE|PP|D)?[0-9]+[A-Z][0-9]?", key),
          "use full publication ID and kind, manually review other identifiers")
     return key
